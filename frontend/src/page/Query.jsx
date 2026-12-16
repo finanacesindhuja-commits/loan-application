@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api, { waitForServerReady } from '../api';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ImageCrop from './ImageCrop';
@@ -33,9 +33,6 @@ function Query() {
   const [selectedField, setSelectedField] = useState("");
   const [activeLoanForCrop, setActiveLoanForCrop] = useState(null);
 
-  // Use production URL as primary fallback for mobile builds
-  const API_URL = import.meta.env.VITE_API_URL || 'https://loan-application-tfxa.onrender.com';
-
   useEffect(() => {
     if (user?.staff_id) {
       fetchQueriedLoans();
@@ -45,7 +42,7 @@ function Query() {
   const fetchQueriedLoans = async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${API_URL}/api/loans/query/${user.staff_id}`);
+      const res = await api.get(`/api/loans/query/${user.staff_id}`);
       setLoans(res.data);
     } catch (err) {
       console.error('Failed to fetch queries:', err);
@@ -96,7 +93,8 @@ function Query() {
       formData.append('fieldName', selectedField); // e.g. member_aadhaar_front_url
       formData.append('replacementFile', croppedFile);
 
-      await axios.post(`${API_URL}/api/loans/replace-document`, formData, {
+      await waitForServerReady({ maxWaitMs: 95000 });
+      await api.post(`/api/loans/replace-document`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
 

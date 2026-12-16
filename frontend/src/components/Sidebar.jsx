@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import axios from 'axios';
+import api, { isOffline } from '../api';
 function Sidebar({ children }) {
   const [isOpen, setIsOpen] = useState(false);
   const [staffName, setStaffName] = useState('Staff Member');
@@ -8,8 +8,6 @@ function Sidebar({ children }) {
   const [queryCount, setQueryCount] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
-
-  const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5005";
 
   useEffect(() => {
     const staffInfo = localStorage.getItem('staffInfo');
@@ -40,12 +38,33 @@ function Sidebar({ children }) {
     };
 
     window.addEventListener('centersUpdated', handleUpdate);
-    return () => window.removeEventListener('centersUpdated', handleUpdate);
+
+    // Keep backend awake while staff session is active and when resuming app from background
+    const pingHealth = () => {
+      if (!isOffline()) {
+        api.get('/health', { timeout: 15000 }).catch(() => {});
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        pingHealth();
+      }
+    };
+
+    const keepAliveTimer = setInterval(pingHealth, 4 * 60 * 1000);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('centersUpdated', handleUpdate);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearInterval(keepAliveTimer);
+    };
   }, []);
 
   const fetchQueryCount = async (sid) => {
     try {
-      const res = await axios.get(`${API_URL}/api/loans/query/${sid}`);
+      const res = await api.get(`/api/loans/query/${sid}`);
       setQueryCount(res.data.length);
     } catch (err) {
       console.error("Failed to fetch query count in sidebar", err);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import api, { waitForServerReady } from "../api";
 
 export default function Members() {
   const navigate = useNavigate();
@@ -16,7 +16,7 @@ export default function Members() {
   const [deleteError, setDeleteError] = useState(""); // ✅ Delete member loading
   const [error, setError] = useState("");
 
-  const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5005";
+  // API requests use shared resilient client from ../api
 
   // Redirect if no center selected
   const centerId = center?.id;
@@ -32,8 +32,8 @@ export default function Members() {
     const fetchData = async () => {
       try {
         const [membersRes, loansRes] = await Promise.all([
-          axios.get(`${API_URL}/api/members/${centerId}`),
-          axios.get(`${API_URL}/api/loans`, { params: { centerId, summary: 'true' } }).catch((err) => {
+          api.get(`/api/members/${centerId}`),
+          api.get(`/api/loans`, { params: { centerId, summary: 'true' } }).catch((err) => {
             console.warn("Could not load loans summary:", err);
             return { data: [] };
           })
@@ -52,7 +52,7 @@ export default function Members() {
             ...m,
             id: Number(m.id),
             loanStatus: loan ? loan.status : null,
-            loanAppId: loan ? (loan.loan_app_id || `APP-${loan.id}`) : null, // Store the APP-XXXXXX ID
+            loanAppId: loan ? (loan.member_no || m.member_no || `LN-${loan.id}`) : null, // Store LN Number as loan ID
           };
         });
 
@@ -83,7 +83,7 @@ export default function Members() {
     };
 
     fetchData();
-  }, [centerId, API_URL, navigate]);
+  }, [centerId, navigate]);
 
 
   // Capitalize names
@@ -124,7 +124,8 @@ export default function Members() {
           return;
       }
 
-      const res = await axios.post(`${API_URL}/api/members`, {
+      await waitForServerReady({ maxWaitMs: 65000 });
+      const res = await api.post(`/api/members`, {
         name: formattedName,
         centerId: Number(center.id),
         memberNo: memberNo,
@@ -161,7 +162,7 @@ export default function Members() {
     setDeletingId(memberId);
     setDeleteError("");
     try {
-      await axios.delete(`${API_URL}/api/members/${memberId}`);
+      await api.delete(`/api/members/${memberId}`, { _retryOnWake: true });
       setMembers((prev) => prev.filter((m) => m.id !== memberId));
       setDeleteTarget(null);
     } catch (err) {
@@ -195,7 +196,7 @@ export default function Members() {
     // Fetch previous loan data if available for auto-fill
     try {
       if (currentMember.member_no) {
-        const res = await axios.get(`${API_URL}/api/members/lookup/${currentMember.member_no}`);
+        const res = await api.get(`/api/members/lookup/${currentMember.member_no}`);
         if (res.data?.latestLoan) {
           localStorage.setItem("previousLoanData", JSON.stringify(res.data.latestLoan));
         }
@@ -217,7 +218,7 @@ export default function Members() {
     setSearchError("");
 
     try {
-      const res = await axios.get(`${API_URL}/api/members/lookup/${cleanNo}`);
+      const res = await api.get(`/api/members/lookup/${cleanNo}`);
       const { member, latestLoan } = res.data;
 
       if (!member) {
@@ -241,7 +242,8 @@ export default function Members() {
 
       // Re-assign member center if they migrated to current center
       if (centerId && Number(member.center_id) !== Number(centerId)) {
-        await axios.post(`${API_URL}/api/members/reassign-center`, {
+        await waitForServerReady({ maxWaitMs: 65000 });
+        await api.post(`/api/members/reassign-center`, {
           memberId: member.id,
           centerId: Number(centerId)
         });

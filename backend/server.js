@@ -5,10 +5,40 @@ const cors = require('cors');
 const dotenv = require('dotenv');
 const multer = require('multer');
 const { createClient } = require('@supabase/supabase-js');
+const axios = require('axios');
 
 dotenv.config();
 
 const app = express();
+
+// Google Sheets Sync Webhook Helper
+const syncToGoogleSheet = async (loanData) => {
+    const sheetWebhookUrl = process.env.GOOGLE_SHEET_WEBAPP_URL;
+    if (!sheetWebhookUrl) return;
+
+    try {
+        // Send asynchronously to avoid blocking API response
+        axios.post(sheetWebhookUrl, loanData, { timeout: 10000 })
+            .then(() => console.log(`📊 Google Sheet Sync SUCCESS for Loan ID: ${loanData.id || loanData.loanAppId}`))
+            .catch(err => console.error('⚠️ Google Sheet Sync Warning:', err.message));
+    } catch (err) {
+        console.error('⚠️ Google Sheet Sync Helper Error:', err.message);
+    }
+};
+
+// Google Sheets Delete Webhook Helper
+const deleteFromGoogleSheet = async (loanIds) => {
+    const sheetWebhookUrl = process.env.GOOGLE_SHEET_WEBAPP_URL;
+    if (!sheetWebhookUrl || !loanIds || loanIds.length === 0) return;
+
+    try {
+        axios.post(sheetWebhookUrl, { action: 'delete_loans', loanIds }, { timeout: 10000 })
+            .then(() => console.log(`🗑️ Google Sheet DELETE SUCCESS for Loan IDs:`, loanIds))
+            .catch(err => console.error('⚠️ Google Sheet Delete Warning:', err.message));
+    } catch (err) {
+        console.error('⚠️ Google Sheet Delete Helper Error:', err.message);
+    }
+};
 
 const cache = new NodeCache({ stdTTL: 15 });
 const flushCache = () => cache.flushAll();
@@ -42,27 +72,30 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Startup Check
 (async () => {
-    console.log('--- Testing Supabase Connection ---');
-    // Simpler test: check if we can reach the 'staff' table which worked before
-    const { data: staff, error } = await supabase.from('staff').select('staff_id').limit(1);
-    if (error) {
-        console.error('❌ Supabase Connection Test Failed!');
-        console.dir(error, { depth: null });
-    } else {
-        console.log('✅ Supabase Connection SUCCESS!');
-        console.log('Successfully reached the "staff" table.');
+    try {
+        console.log('--- Testing Supabase Connection ---');
+        const { error } = await supabase.from('staff').select('staff_id').limit(1);
+        if (error) {
+            console.error('❌ Supabase Connection Test Failed!');
+            console.dir(error, { depth: null });
+        } else {
+            console.log('✅ Supabase Connection SUCCESS!');
+            console.log('Successfully reached the "staff" table.');
+        }
+    } catch (err) {
+        console.error('❌ Supabase Startup Check Error:', err.message);
     }
 })();
 
-// CORS - Simple allow all for initial setup, but can be restricted
-app.use(cors({
+// CORS - Allow web and Capacitor mobile origins cleanly without conflicting credentials + wildcard
+const corsOptions = {
     origin: '*',
-    credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
-}));
+};
+app.use(cors(corsOptions));
 
-app.options(/.*/, cors());
+app.options(/.*/, cors(corsOptions));
 
 app.use(express.json());
 
@@ -90,25 +123,40 @@ const upload = multer({
 
 // --- API Endpoints ---
 
-app.get('/health', (req, res) => {
+const sendHealthResponse = (req, res) => {
+    res.set('Cache-Control', 'no-store');
     res.json({ status: 'ok', time: new Date().toISOString() });
-});
+};
+
+app.get('/', sendHealthResponse);
+app.get('/health', sendHealthResponse);
 
 app.post('/staff/login', async (req, res) => {
     try {
-        const { staff_id, password } = req.body;
-        console.log('DEBUG: Login attempt for:', staff_id);
+        const { staff_id, password } = req.body || {};
+        const cleanStaffId = typeof staff_id === 'string' ? staff_id.trim().toUpperCase() : '';
+        const cleanPassword = typeof password === 'string' ? password.trim() : '';
+
+        if (!cleanStaffId || !cleanPassword) {
+            return res.status(400).json({ error: 'Staff ID and password are required' });
+        }
+
+        console.log('DEBUG: Login attempt for:', cleanStaffId);
 
         const { data: staff, error } = await supabase
             .from('staff')
             .select('*')
-            .eq('staff_id', staff_id?.trim().toUpperCase())
-            .eq('password', password)
+            .eq('staff_id', cleanStaffId)
+            .eq('password', cleanPassword)
             .single();
 
-        if (error || !staff) {
-            console.log('DEBUG: Login failed for:', staff_id);
-            if (error) console.error('Supabase Login Error:', error);
+        if (error && error.code !== 'PGRST116') {
+            console.error('Supabase Login Connection Error:', error);
+            return res.status(503).json({ error: 'Database connection temporarily unavailable. Please try again.' });
+        }
+
+        if (!staff) {
+            console.log('DEBUG: Login failed for:', cleanStaffId);
             return res.status(401).json({ error: 'Invalid Staff ID or password' });
         }
 
@@ -118,11 +166,11 @@ app.post('/staff/login', async (req, res) => {
             return res.status(403).json({ error: 'Access denied. You are not a Relationship Officer.' });
         }
 
-        console.log('DEBUG: Login success for:', staff_id);
+        console.log('DEBUG: Login success for:', cleanStaffId);
         res.json({ staff });
     } catch (err) {
         console.error('Login Error:', err.message);
-        res.status(500).json({ error: 'Internal server error during login' });
+        res.status(503).json({ error: 'Temporary server error during login. Please try again.' });
     }
 });
 
@@ -227,6 +275,11 @@ app.post('/api/centers/:centerId/import', async (req, res) => {
             .select();
 
         if (error) throw error;
+
+        // Auto-sync status change to Google Sheet
+        if (data && data.length > 0) {
+            data.forEach(l => syncToGoogleSheet(l));
+        }
         
         // Mark center as imported
         const { error: centerError } = await supabase
@@ -295,6 +348,9 @@ app.delete('/api/members/:id', async (req, res) => {
             const loanIds = loans.map(l => l.id);
             await supabase.from('collection_schedules').delete().in('loan_id', loanIds);
             await supabase.from('loans').delete().eq('member_id', id);
+
+            // Also delete these loans immediately from Google Sheet
+            deleteFromGoogleSheet(loanIds);
         }
 
         // 2. Delete the member
@@ -582,6 +638,9 @@ app.post('/api/loans/replace-document', upload.single('replacementFile'), async 
 
         if (updateError) throw updateError;
 
+        // Auto-sync document replacement to Google Sheets
+        syncToGoogleSheet(data);
+
         res.json({ message: 'Document replaced successfully', loan: data });
     } catch (err) {
         console.error('Replace document error:', err);
@@ -622,8 +681,18 @@ app.post('/api/loans', upload.fields([
             }
         }
 
-        // 2. GENERATE UNIQUE APP ID
-        const loanAppId = `APP-${Math.floor(100000 + Math.random() * 900000)}`;
+        // 2. Fetch member's LN Number to use as Loan Application ID
+        let memberLNNumber = null;
+        if (req.body.memberId) {
+            const { data: memberRecord } = await supabase
+                .from('members')
+                .select('member_no')
+                .eq('id', req.body.memberId)
+                .maybeSingle();
+            memberLNNumber = memberRecord?.member_no || null;
+        }
+
+        const loanAppId = memberLNNumber || req.body.memberNo || `LN-${Math.floor(100000 + Math.random() * 900000)}`;
 
         const dbLoanData = {
             member_id: req.body.memberId,
@@ -698,25 +767,103 @@ app.post('/api/loans', upload.fields([
         }
 
         console.log(`✅ Loan Submission Successful! ID: ${data.id}, AppID: ${loanAppId}`);
-        res.json({ message: 'Loan submitted', loanId: data.id, loanAppId: `APP-${data.id}` });
+
+        // Auto-sync new loan submission to Google Sheets using the LN Number as Loan ID
+        syncToGoogleSheet({ 
+            ...data, 
+            member_no: loanAppId, 
+            loanAppId: loanAppId 
+        });
+
+        res.json({ message: 'Loan submitted', loanId: data.id, loanAppId: loanAppId });
     } catch (err) {
         console.error('❌ CRITICAL LOAN ERROR:', err);
         res.status(500).json({ error: err.message || 'Error submitting loan application' });
     }
 });
 
-// Global Error Handler to prevent crash
+// Global Error Handlers to log crashes cleanly
 process.on('uncaughtException', (err) => {
     console.error('🌋 UNCAUGHT EXCEPTION - Server would have crashed!');
     console.error(err);
     process.exit(1);
 });
 
-app.listen(PORT, () => {
+process.on('unhandledRejection', (reason) => {
+    console.error('⚠️ UNHANDLED REJECTION:', reason);
+});
+
+// Sync all database loans to Google Sheet (One-time or Manual Trigger)
+app.post('/api/sync-google-sheet', async (req, res) => {
+    const sheetWebhookUrl = process.env.GOOGLE_SHEET_WEBAPP_URL;
+    if (!sheetWebhookUrl) {
+        return res.status(400).json({ error: 'GOOGLE_SHEET_WEBAPP_URL is not configured in .env' });
+    }
+
+    try {
+        console.log('🔄 Fetching all loans from Supabase to sync with Google Sheet...');
+        
+        let allLoans = [];
+        let from = 0;
+        const step = 999;
+        let hasMore = true;
+
+        while (hasMore) {
+            const { data, error } = await supabase
+                .from('loans')
+                .select('*, members(member_no)')
+                .order('id', { ascending: true })
+                .range(from, from + step);
+
+            if (error) throw error;
+
+            if (data && data.length > 0) {
+                const formatted = data.map(l => ({
+                    ...l,
+                    member_no: l.members?.member_no || (l.member_id ? `MB-${l.member_id}` : '')
+                }));
+                allLoans = allLoans.concat(formatted);
+                from += data.length;
+                if (data.length <= step) hasMore = false;
+            } else {
+                hasMore = false;
+            }
+        }
+
+        console.log(`📤 Sending ${allLoans.length} loans to Google Sheet Webhook...`);
+        const response = await axios.post(sheetWebhookUrl, {
+            action: 'sync_batch',
+            loans: allLoans
+        }, { timeout: 60000 });
+
+        res.json({
+            success: true,
+            message: `Successfully synced ${allLoans.length} loans to Google Sheet`,
+            sheetResponse: response.data
+        });
+    } catch (err) {
+        console.error('❌ Sync Google Sheet Error:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Express Error Middleware (handles Multer size limits / invalid JSON without breaking CORS)
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    console.error('Express Request Error:', err.message);
+    const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);
+    res.status(status).json({ error: err.message || 'Server error' });
+});
+
+const server = app.listen(PORT, () => {
     console.log(`====================================`);
     console.log(`🚀 SERVER RUNNING ON PORT ${PORT}`);
     console.log(`====================================`);
 });
+
+// Prevent premature socket close race conditions behind Render/Cloudflare proxy
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 // ============================================================
 // 🧹 AUTO CLEANUP — CLOSED loans + collection_schedules
@@ -778,6 +925,9 @@ const autoCleanupClosedLoans = async () => {
                 console.log(`🧹 CLEANUP: Deleted loan ${l.id} (${l.person_name}) — closed on ${l.created_at}`);
             });
             console.log(`✅ CLEANUP DONE: ${closedLoans.length} loan(s) and their schedules deleted.`);
+
+            // Delete cleaned up loans from Google Sheet as well
+            deleteFromGoogleSheet(loanIds);
         }
 
     } catch (err) {
@@ -785,8 +935,8 @@ const autoCleanupClosedLoans = async () => {
     }
 };
 
-// Run cleanup once on server startup
-autoCleanupClosedLoans();
+// Defer initial cleanup so cold-start boot prioritizes /health and /staff/login
+setTimeout(autoCleanupClosedLoans, 30000);
 
 // Then run every 24 hours automatically
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;

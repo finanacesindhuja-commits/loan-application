@@ -1,45 +1,111 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api, { isOffline, waitForServerReady } from '../api';
 import { useAuth } from '../context/AuthContext';
-
-// Use production URL as primary fallback for mobile builds
-const API_URL = import.meta.env.VITE_API_URL || 'https://loan-application-tfxa.onrender.com';
 
 function StaffLogin() {
   const [staffId, setStaffId] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [serverReady, setServerReady] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  // Wake up Render free-tier server immediately when login page opens
+  // Wake up Render server immediately when login page opens and keep retrying until ready
   useEffect(() => {
     let active = true;
-    axios.get(`${API_URL}/health`, { timeout: 65000 })
-      .then(() => { if (active) setServerReady(true); })
-      .catch(() => {});
-    return () => { active = false; };
+    let controller = new AbortController();
+
+    const wakeUp = async () => {
+      if (!active || isOffline()) return;
+      try {
+        await waitForServerReady({
+          maxWaitMs: 120000,
+          signal: controller.signal,
+        });
+        if (active) setServerReady(true);
+      } catch {
+        // Will retry automatically when network comes online or on login submit
+      }
+    };
+
+    wakeUp();
+
+    const handleOnline = () => {
+      controller.abort();
+      controller = new AbortController();
+      wakeUp();
+    };
+
+    const handleResume = () => {
+      if (!active || isOffline()) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      api.get('/health', { timeout: 15000 })
+        .then(() => { if (active) setServerReady(true); })
+        .catch(() => {
+          if (active) {
+            setServerReady(false);
+            wakeUp();
+          }
+        });
+    };
+
+    const keepAliveTimer = setInterval(() => {
+      if (active && !isOffline()) {
+        api.get('/health', { timeout: 15000 })
+          .then(() => { if (active) setServerReady(true); })
+          .catch(() => {});
+      }
+    }, 4 * 60 * 1000);
+
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleResume);
+    return () => {
+      active = false;
+      controller.abort();
+      clearInterval(keepAliveTimer);
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleResume);
+    };
   }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (isOffline()) {
+      setError('No internet connection. Please turn on Mobile Data or Wi-Fi and try again.');
+      return;
+    }
+
     setIsLoading(true);
     setError('');
+    setStatusMessage('');
 
     try {
       const normalizedStaffId = staffId.trim(); // Removed toUpperCase() to match exact server data
       const normalizedPassword = password.trim();
 
+      if (!serverReady) {
+        setStatusMessage('Waking up server... logging in automatically.');
+        await waitForServerReady({ maxWaitMs: 95000 });
+        setServerReady(true);
+        setStatusMessage('Server ready! Signing in...');
+      }
+
       console.log('Attempting login for:', normalizedStaffId);
 
-      const response = await axios.post(`${API_URL}/staff/login`, {
+      const response = await api.post('/staff/login', {
         staff_id: normalizedStaffId,
         password: normalizedPassword
-      }, { timeout: 65000 });
+      }, {
+        timeout: 65000,
+        _retryOnWake: true,
+        _onWaking: (waking) => {
+          setStatusMessage(waking ? 'Server is waking up... retrying automatically.' : '');
+        }
+      });
 
       console.log('Login response:', response.data);
 
@@ -59,14 +125,18 @@ function StaffLogin() {
       // Direct navigation to centers to avoid extra redirects
       navigate('/centers');
     } catch (err) {
-      if (!err.response || err.code === 'ECONNABORTED') {
-        setError('Server is waking up or network timed out. Please wait a few seconds and try again.');
+      if (err.code === 'ERR_OFFLINE' || isOffline()) {
+        setError('No internet connection. Please turn on Mobile Data or Wi-Fi and try again.');
+      } else if (!err.response || err.code === 'ECONNABORTED') {
+        setServerReady(false);
+        setError('Unable to reach the server right now. Please check your internet connection and try again.');
       } else {
         const errorMessage = err.response?.data?.error || err.response?.data?.message || 'Invalid Staff ID or password';
         setError(errorMessage);
       }
     } finally {
       setIsLoading(false);
+      setStatusMessage('');
     }
   };
 
@@ -95,6 +165,13 @@ function StaffLogin() {
         <div className="bg-white rounded-[2.5rem] p-8 md:p-10 shadow-2xl shadow-indigo-200/40 border border-gray-50 relative overflow-hidden group">
           {/* Subtle line across the card */}
           <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-emerald-500 transition-transform duration-700 origin-left" />
+
+          {isLoading && statusMessage && !error && (
+            <div className="mb-8 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl flex items-center gap-3">
+              <div className="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin flex-shrink-0" />
+              <p className="text-indigo-700 font-black text-[10px] uppercase tracking-widest">{statusMessage}</p>
+            </div>
+          )}
 
           {error && (
             <div className="mb-8 p-4 bg-rose-50 border border-rose-100 rounded-2xl flex items-center gap-3 animate-shake">

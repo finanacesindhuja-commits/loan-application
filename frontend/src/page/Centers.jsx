@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import api, { waitForServerReady } from "../api";
 
 export default function Centers() {
   const [centers, setCenters] = useState([]);
@@ -11,8 +11,6 @@ export default function Centers() {
   const [animatingId, setAnimatingId] = useState(null); // ID for flying animation
   const [showSuccess, setShowSuccess] = useState(false); // Success celebration overlay
   const navigate = useNavigate();
-
-  const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5006";
 
   // Get current staff info
   // Get current staff info
@@ -46,7 +44,7 @@ export default function Centers() {
     localStorage.removeItem('localImportedCenters');
     
     setLoading(true);
-    axios.get(`${API_URL}/api/centers`, { params: { staffId } })
+    api.get(`/api/centers`, { params: { staffId } })
       .then((res) => {
         const centerList = res.data || [];
         setCenters(centerList);
@@ -80,7 +78,7 @@ export default function Centers() {
         }
       })
       .finally(() => setLoading(false));
-  }, [API_URL, navigate, staffId]);
+  }, [navigate, staffId]);
 
   // Add Center – tag with staff_id
   const addCenter = async () => {
@@ -100,7 +98,8 @@ export default function Centers() {
 
     setLoading(true);
     try {
-      const res = await axios.post(`${API_URL}/api/centers`, { 
+      await waitForServerReady({ maxWaitMs: 65000 });
+      const res = await api.post(`/api/centers`, { 
         name: formattedName, 
         staffId: staffId.toUpperCase() 
       });
@@ -143,7 +142,7 @@ export default function Centers() {
     
     setImporting(centerId);
     try {
-      const res = await axios.post(`${API_URL}/api/centers/${centerId}/import`);
+      const res = await api.post(`/api/centers/${centerId}/import`, {}, { _retryOnWake: true });
 
       // Trigger Success Celebration & Fly Animation
       setShowSuccess(true);
@@ -176,7 +175,7 @@ export default function Centers() {
   const removeCenterFromUI = async (id) => {
     if (!window.confirm("Are you sure you want to hide this center across all devices?")) return;
     try {
-      await axios.post(`${API_URL}/api/centers/${id}/hide`);
+      await api.post(`/api/centers/${id}/hide`, {}, { _retryOnWake: true });
       setCenters((prev) => prev.filter((c) => c.id !== id));
     } catch (err) {
       console.error("Error hiding center:", err);

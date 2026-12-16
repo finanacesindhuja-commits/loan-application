@@ -1,0 +1,15 @@
+name: Keep Render Backend Awake
+
+on:
+  schedule:
+    # Render free tier sleeps after 15 minutes of inactivity; ping every 5 minutes
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend health endpoint
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 65 https://loan-application-tfxa.onrender.com/health

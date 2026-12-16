@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../api";
 import { useNavigate } from "react-router-dom";
 
 export default function Tracking() {
@@ -10,7 +10,6 @@ export default function Tracking() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const navigate = useNavigate();
 
-  const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5006";
   const staffInfo = JSON.parse(localStorage.getItem("staffInfo") || "{}");
   const staffId = (staffInfo?.staff_id || staffInfo?.staffId)?.toString()?.toUpperCase();
 
@@ -24,7 +23,7 @@ export default function Tracking() {
       try {
         setLoading(true);
         // Fetch staff loans (lightweight summary)
-        const res = await axios.get(`${API_URL}/api/loans`, {
+        const res = await api.get(`/api/loans`, {
           params: { staffId, summary: 'true' }
         });
         const staffLoans = res.data.filter(l => l.staff_id?.toUpperCase() === staffId);
@@ -39,7 +38,7 @@ export default function Tracking() {
     };
 
     fetchLoans();
-  }, [API_URL, staffId, navigate]);
+  }, [staffId, navigate]);
 
   const filteredLoans = loans.filter(l => {
     const matchesSearch = l.person_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 

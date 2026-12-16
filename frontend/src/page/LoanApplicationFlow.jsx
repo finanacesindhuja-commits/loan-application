@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import api, { waitForServerReady } from "../api";
 import { useAuth } from "../context/AuthContext";
 import ImageCrop from "./ImageCrop";
 import { useNavigate } from "react-router-dom";
@@ -35,12 +35,6 @@ export default function LoanApplicationFlow() {
   const [popupError, setPopupError] = useState(false);
   const [nomineeAge, setNomineeAge] = useState("");
   const [nomineeAgeValid, setNomineeAgeValid] = useState(null);
-
-
-
-
-
-  const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5006";
 
   const calculateAge = (dob) => {
     if (!dob) return "";
@@ -268,7 +262,8 @@ export default function LoanApplicationFlow() {
       const memberNumber = loanForm.memberNo || formattedMemberNo || member.member_no;
       if (memberNumber) FD.append("memberNo", memberNumber);
 
-      const res = await axios.post(`${API_URL}/api/loans`, FD, { headers: { "Content-Type": "multipart/form-data" } });
+      await waitForServerReady({ maxWaitMs: 95000 });
+      const res = await api.post(`/api/loans`, FD, { headers: { "Content-Type": "multipart/form-data" } });
 
       setPopupLoading(false);
       setPopupSuccess(true);
