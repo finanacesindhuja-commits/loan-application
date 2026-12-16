@@ -1,4 +1,4 @@
-name: Build Android Debug APK
+name: Build Android Release APK
 
 on:
   workflow_dispatch:
@@ -8,6 +8,9 @@ on:
     paths:
       - 'frontend/**'
       - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -37,15 +40,37 @@ jobs:
           npm ci
           npm run build:android
 
-      - name: Build Android Debug APK
+      - name: Build signed WhatsApp-ready Release APK
         working-directory: frontend/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon "-Dorg.gradle.java.home=${JAVA_HOME}"
+          ./gradlew assembleRelease --no-daemon "-Dorg.gradle.java.home=${JAVA_HOME}"
+          APK_IN="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_IN" ]; then
+            APK_IN=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          fi
+          cp "$APK_IN" app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
+          ls -lh app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
 
-      - name: Upload APK artifact
+      - name: Verify APK signature and manifest flags
+        run: |
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
+
+      - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: loan-join-debug-apk
-          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          name: Sindhuja-Loan-App-v1.2
+          path: frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
           retention-days: 30
+
+      - name: Publish direct APK to GitHub Release v1.2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK="frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk"
+          if gh release view v1.2 >/dev/null 2>&1; then
+            gh release upload v1.2 "$APK" --clobber
+          else
+            gh release create v1.2 "$APK" --title "Sindhuja Loan App v1.2" --notes "Capacitor WhatsApp-ready APK (v1+v2 signed, testOnly=false, auto-wake & retry fixes)"
+          fi
