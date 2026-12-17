@@ -2,6 +2,14 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { waitForServerReady } from "../api";
 
+const DELETABLE_LOAN_STATUSES = new Set(["PENDING", "QUERY", "RESUBMITTED", "REJECTED"]);
+
+const isMemberDeletable = (member) => {
+  if (!member || member.canDelete === false) return false;
+  if (!member.loanStatus) return true;
+  return DELETABLE_LOAN_STATUSES.has(member.loanStatus.toString().trim().toUpperCase());
+};
+
 export default function Members() {
   const navigate = useNavigate();
   const center = JSON.parse(localStorage.getItem("center"));
@@ -31,9 +39,11 @@ export default function Members() {
 
     const fetchData = async () => {
       try {
+        let loansFetchOk = true;
         const [membersRes, loansRes] = await Promise.all([
           api.get(`/api/members/${centerId}`),
           api.get(`/api/loans`, { params: { centerId, summary: 'true' } }).catch((err) => {
+            loansFetchOk = false;
             console.warn("Could not load loans summary:", err);
             return { data: [] };
           })
@@ -43,15 +53,18 @@ export default function Members() {
         const loansData = loansRes.data;
 
         const processedMembers = membersData.map((m) => {
-          // Updated to use 'member_id' correctly
-          const loan = loansData.find(
-            (l) => Number(l.member_id) === Number(m.id)
-          );
+          const memberLoans = loansData.filter((l) => Number(l.member_id) === Number(m.id));
+          const loan = memberLoans[0];
+          const hasProtectedLoan = memberLoans.some((l) => {
+            const st = l.status?.toString().trim().toUpperCase();
+            return st && !DELETABLE_LOAN_STATUSES.has(st);
+          });
 
           return {
             ...m,
             id: Number(m.id),
             loanStatus: loan ? loan.status : null,
+            canDelete: loansFetchOk && !hasProtectedLoan,
             loanAppId: loan ? (loan.member_no || m.member_no || `LN-${loan.id}`) : null, // Store LN Number as loan ID
           };
         });
@@ -136,7 +149,7 @@ export default function Members() {
 
       setMembers((prev) => [
         ...prev,
-        { ...data, id: Number(data.id), loanStatus: null },
+        { ...data, id: Number(data.id), loanStatus: null, canDelete: true },
       ]);
 
       setName("");
@@ -150,6 +163,7 @@ export default function Members() {
 
   // Open delete confirmation alert modal
   const handleDeleteMember = (member) => {
+    if (!isMemberDeletable(member)) return;
     setDeleteError("");
     setDeleteTarget(member);
   };
@@ -496,21 +510,23 @@ export default function Members() {
                       ) : member.loanStatus}
                     </button>
 
-                    {/* Delete Member Button - always red */}
-                    <button
-                      onClick={() => handleDeleteMember(member)}
-                      disabled={deletingId === member.id}
-                      title="Delete Member"
-                      className="p-3 text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition-all active:scale-95 flex items-center justify-center shrink-0 shadow-sm shadow-rose-200"
-                    >
-                      {deletingId === member.id ? (
-                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      )}
-                    </button>
+                    {/* Delete Member Button - hidden once approved or in any post-approval stage */}
+                    {isMemberDeletable(member) && (
+                      <button
+                        onClick={() => handleDeleteMember(member)}
+                        disabled={deletingId === member.id}
+                        title="Delete Member"
+                        className="p-3 text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition-all active:scale-95 flex items-center justify-center shrink-0 shadow-sm shadow-rose-200"
+                      >
+                        {deletingId === member.id ? (
+                          <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}

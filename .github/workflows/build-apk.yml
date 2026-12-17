@@ -32,6 +32,12 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Read app versionName
+        id: version
+        run: |
+          VER=$(grep -E 'versionName\s+"' frontend/android/app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
       - name: Install frontend dependencies and sync Capacitor
         working-directory: frontend
         env:
@@ -49,28 +55,29 @@ jobs:
           if [ ! -f "$APK_IN" ]; then
             APK_IN=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           fi
-          cp "$APK_IN" app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
-          ls -lh app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
+          cp "$APK_IN" "app/build/outputs/apk/release/Sindhuja-Loan-App-v${{ steps.version.outputs.version }}.apk"
+          ls -lh "app/build/outputs/apk/release/Sindhuja-Loan-App-v${{ steps.version.outputs.version }}.apk"
 
       - name: Verify APK signature and manifest flags
         run: |
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)
-          "$APKSIGNER" verify --verbose frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
+          "$APKSIGNER" verify --verbose "frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v${{ steps.version.outputs.version }}.apk"
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Sindhuja-Loan-App-v1.2
-          path: frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk
+          name: Sindhuja-Loan-App-v${{ steps.version.outputs.version }}
+          path: frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v${{ steps.version.outputs.version }}.apk
           retention-days: 30
 
-      - name: Publish direct APK to GitHub Release v1.2
+      - name: Publish direct APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APK="frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v1.2.apk"
-          if gh release view v1.2 >/dev/null 2>&1; then
-            gh release upload v1.2 "$APK" --clobber
+          TAG="v${{ steps.version.outputs.version }}"
+          APK="frontend/android/app/build/outputs/apk/release/Sindhuja-Loan-App-v${{ steps.version.outputs.version }}.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create v1.2 "$APK" --title "Sindhuja Loan App v1.2" --notes "Capacitor WhatsApp-ready APK (v1+v2 signed, testOnly=false, auto-wake & retry fixes)"
+            gh release create "$TAG" "$APK" --title "Sindhuja Loan App $TAG" --notes "Capacitor WhatsApp-ready APK (v1+v2 signed, testOnly=false)"
           fi

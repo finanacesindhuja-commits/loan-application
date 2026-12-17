@@ -336,14 +336,33 @@ app.post('/api/members', async (req, res) => {
     }
 });
 
-// Delete a member (and any associated loans/collection schedules)
+// Delete a member (only allowed before approval; protects approved/disbursed/closed loans)
+const DELETABLE_LOAN_STATUSES = new Set(['PENDING', 'QUERY', 'RESUBMITTED', 'REJECTED']);
+
 app.delete('/api/members/:id', async (req, res) => {
     try {
         const { id } = req.params;
         console.log(`DELETE: Removing member id ${id}...`);
 
-        // 1. Find all loans for this member to delete collection schedules
-        const { data: loans } = await supabase.from('loans').select('id').eq('member_id', id);
+        // 1. Check all loans for this member before deleting
+        const { data: loans, error: loansError } = await supabase
+            .from('loans')
+            .select('id, status')
+            .eq('member_id', id);
+
+        if (loansError) throw loansError;
+
+        const protectedLoan = (loans || []).find((l) => {
+            const statusUpper = (l.status || '').toString().trim().toUpperCase();
+            return statusUpper && !DELETABLE_LOAN_STATUSES.has(statusUpper);
+        });
+
+        if (protectedLoan) {
+            return res.status(403).json({
+                error: `Cannot delete member after loan approval (status: ${protectedLoan.status}).`
+            });
+        }
+
         if (loans && loans.length > 0) {
             const loanIds = loans.map(l => l.id);
             await supabase.from('collection_schedules').delete().in('loan_id', loanIds);
