@@ -3,6 +3,7 @@ import api, { waitForServerReady } from '../api';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ImageCrop from './ImageCrop';
+import GrandCelebration from '../components/GrandCelebration';
 
 
 const DOCUMENT_MAP = {
@@ -99,14 +100,6 @@ function Query() {
       });
 
       setSuccess(true);
-      setTimeout(() => {
-        setSuccess(false);
-        setActiveLoan(null);
-        setActiveLoanForCrop(null);
-        setSelectedFile(null);
-        setSelectedField("");
-        fetchQueriedLoans();
-      }, 2500);
     } catch (err) {
       console.error('Upload failed:', err);
       alert('Upload failed. Please try again.');
@@ -259,6 +252,31 @@ function Query() {
           })}
         </div>
       )}
+      {/* Grand Submission Celebration */}
+      {success && activeLoan && (
+        <GrandCelebration
+          title="Document Resubmitted!"
+          subtitle="Replacement document uploaded and sent for verification."
+          badgeText="Resubmission Successful"
+          durationMs={3800}
+          buttonLabel="Continue"
+          details={[
+            { label: "Member", value: activeLoan.person_name },
+            { label: "Center", value: activeLoan.center_name },
+            { label: "Status", value: "RESUBMITTED" },
+          ]}
+          onDone={() => {
+            setUploading(false);
+            setSuccess(false);
+            setActiveLoan(null);
+            setActiveLoanForCrop(null);
+            setSelectedFile(null);
+            setSelectedField("");
+            fetchQueriedLoans();
+          }}
+        />
+      )}
+
       {/* Image Cropping Modal */}
       {showCrop && (
         <ImageCrop 

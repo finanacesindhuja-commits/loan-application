@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import api, { waitForServerReady } from "../api";
 import { useAuth } from "../context/AuthContext";
 import ImageCrop from "./ImageCrop";
+import GrandCelebration from "../components/GrandCelebration";
 import { useNavigate } from "react-router-dom";
 
 export default function LoanApplicationFlow() {
@@ -31,6 +32,7 @@ export default function LoanApplicationFlow() {
   const [showPopup, setShowPopup] = useState(false);
   const [popupLoading, setPopupLoading] = useState(false);
   const [popupSuccess, setPopupSuccess] = useState(false);
+  const [submittedSummary, setSubmittedSummary] = useState(null);
   const [errors, setErrors] = useState({});
   const [popupError, setPopupError] = useState(false);
   const [nomineeAge, setNomineeAge] = useState("");
@@ -265,20 +267,17 @@ export default function LoanApplicationFlow() {
       await waitForServerReady({ maxWaitMs: 95000 });
       const res = await api.post(`/api/loans`, FD, { headers: { "Content-Type": "multipart/form-data" } });
 
+      setSubmittedSummary({
+        loanAppId: res.data?.loanAppId || memberNumber || `APP-${res.data?.loanId || ""}`,
+        personName: loanForm.personName || member.name,
+        centerName: center.name,
+      });
       setPopupLoading(false);
       setPopupSuccess(true);
 
       // Clear the saved draft
       localStorage.removeItem(`loan_draft_form_${member.id}`);
       localStorage.removeItem(`loan_draft_step_${member.id}`);
-
-      setTimeout(() => {
-        setShowPopup(false);
-        setPopupSuccess(false);
-        setLoanForm(initialForm);
-        setCurrentStep(1);
-        navigate("/members", { replace: true });
-      }, 3000);
     } catch (err) {
       const errorMsg = err?.response?.data?.message || err.message;
       console.error("Loan submit error:", err?.response?.data || err.message);
@@ -935,16 +934,27 @@ export default function LoanApplicationFlow() {
 
 
           {popupSuccess && (
-            <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-6">
-              <div className="bg-white rounded-[3rem] p-10 max-w-sm w-full text-center shadow-2xl relative overflow-hidden border border-gray-100 animate-[scaleIn_0.5s_ease-out]">
-                <div className="w-24 h-24 bg-emerald-500 text-white rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl shadow-emerald-200">
-                  <svg className="w-12 h-12 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" /></svg>
-                </div>
-                <h3 className="text-3xl font-black text-gray-900 tracking-tight leading-tight mb-2">Application Successful!</h3>
-                <p className="text-gray-500 font-medium mb-8">The loan application has been submitted for approval.</p>
-                <div className="bg-emerald-50 text-emerald-600 font-black text-[10px] uppercase tracking-[0.2em] py-3 rounded-2xl mb-2">Redirecting in 15 seconds...</div>
-              </div>
-            </div>
+            <GrandCelebration
+              title="Grand Submission!"
+              subtitle="Application submitted and queued for verification approval."
+              badgeText="Loan Submitted Successfully"
+              durationMs={5000}
+              buttonLabel="Back to Members"
+              details={[
+                { label: "Member", value: submittedSummary?.personName || member.name },
+                { label: "Loan ID", value: submittedSummary?.loanAppId || formattedMemberNo || "Assigned" },
+                { label: "Center", value: submittedSummary?.centerName || center.name },
+                { label: "Status", value: "PENDING APPROVAL" },
+              ]}
+              onDone={() => {
+                setShowPopup(false);
+                setPopupSuccess(false);
+                setSubmittedSummary(null);
+                setLoanForm(initialForm);
+                setCurrentStep(1);
+                navigate("/members", { replace: true });
+              }}
+            />
           )}
 
           {showPopup && popupLoading && (
