@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const API_URL = (
-  import.meta.env?.VITE_API_URL || 'https://loan-application-tfxa.onrender.com'
+  import.meta.env?.VITE_API_URL || 'https://ojhxryeefkzhgwxwgsxj.supabase.co/functions/v1/loan-application-api'
 ).replace(/\/+$/, '');
 
 const healthClient = axios.create({

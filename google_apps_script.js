@@ -315,7 +315,7 @@ function doGet(e) {
 
 // Optional Hourly Sync Trigger: Automatically pulls latest DB changes every hour
 function hourlySyncFromDatabase() {
-  const backendUrl = "https://loan-application-tfxa.onrender.com/api/sync-google-sheet";
+  const backendUrl = "https://ojhxryeefkzhgwxwgsxj.supabase.co/functions/v1/loan-application-api/api/sync-google-sheet";
   try {
     UrlFetchApp.fetch(backendUrl, {
       method: "post",
@@ -330,7 +330,7 @@ function hourlySyncFromDatabase() {
 // Lightweight Keep-Alive Ping: Set an Apps Script Time-driven Trigger every 5 or 10 minutes
 // so Render free-tier never spins down after 15 minutes of inactivity.
 function keepServerAwake() {
-  const healthUrl = "https://loan-application-tfxa.onrender.com/health";
+  const healthUrl = "https://ojhxryeefkzhgwxwgsxj.supabase.co/functions/v1/loan-application-api/health";
   try {
     const res = UrlFetchApp.fetch(healthUrl, {
       method: "get",
