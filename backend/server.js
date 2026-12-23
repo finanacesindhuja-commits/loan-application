@@ -336,47 +336,167 @@ app.post('/api/members', async (req, res) => {
     }
 });
 
-// Delete a member (only allowed before approval; protects approved/disbursed/closed loans)
+// Delete a member (only allowed before approval; protects approved/disbursed/closed/archived loans)
 const DELETABLE_LOAN_STATUSES = new Set(['PENDING', 'QUERY', 'RESUBMITTED', 'REJECTED']);
+const HISTORICAL_LOAN_STATUSES = new Set(['CLOSED', 'ARCHIVED']);
 
 app.delete('/api/members/:id', async (req, res) => {
     try {
-        const { id } = req.params;
-        console.log(`DELETE: Removing member id ${id}...`);
+        const memberId = Number(req.params.id);
+        if (!Number.isInteger(memberId) || memberId <= 0) {
+            return res.status(400).json({ error: 'Invalid member ID.' });
+        }
 
-        // 1. Check all loans for this member before deleting
+        const requestedCenterId = req.query.centerId ?? req.body?.centerId;
+        console.log(`DELETE: Removing member id ${memberId} (requestedCenterId=${requestedCenterId ?? 'auto'})...`);
+
+        // 1. Fetch member to know their current center_id
+        const { data: member, error: memberFetchError } = await supabase
+            .from('members')
+            .select('id, center_id, name, member_no')
+            .eq('id', memberId)
+            .maybeSingle();
+
+        if (memberFetchError) throw memberFetchError;
+        if (!member) {
+            return res.status(404).json({ error: 'Member not found.' });
+        }
+
+        const currentCenterId = requestedCenterId !== undefined && requestedCenterId !== ''
+            ? Number(requestedCenterId)
+            : Number(member.center_id);
+
+        if (!Number.isInteger(currentCenterId) || currentCenterId <= 0) {
+            return res.status(400).json({ error: 'Invalid centerId.' });
+        }
+
+        // 2. Check all loans for this member across all centers (newest first)
         const { data: loans, error: loansError } = await supabase
             .from('loans')
-            .select('id, status')
-            .eq('member_id', id);
+            .select('id, status, center_id, created_at')
+            .eq('member_id', memberId)
+            .order('created_at', { ascending: false });
 
         if (loansError) throw loansError;
 
-        const protectedLoan = (loans || []).find((l) => {
-            const statusUpper = (l.status || '').toString().trim().toUpperCase();
-            return statusUpper && !DELETABLE_LOAN_STATUSES.has(statusUpper);
-        });
+        const allLoans = loans || [];
+        const normalizeStatus = (s) => (s || '').toString().trim().toUpperCase();
+        const isProtectedLoan = (l) => {
+            const st = normalizeStatus(l.status);
+            return Boolean(st) && !DELETABLE_LOAN_STATUSES.has(st);
+        };
 
-        if (protectedLoan) {
+        const currentCenterLoans = allLoans.filter((l) => Number(l.center_id) === currentCenterId);
+        const otherCenterLoans = allLoans.filter((l) => Number(l.center_id) !== currentCenterId);
+
+        // Block if there is any protected loan in the current center
+        const currentProtectedLoan = currentCenterLoans.find(isProtectedLoan);
+        if (currentProtectedLoan) {
             return res.status(403).json({
-                error: `Cannot delete member after loan approval (status: ${protectedLoan.status}).`
+                error: `Cannot delete member after loan approval (status: ${currentProtectedLoan.status}).`
             });
         }
 
-        if (loans && loans.length > 0) {
-            const loanIds = loans.map(l => l.id);
-            await supabase.from('collection_schedules').delete().in('loan_id', loanIds);
-            await supabase.from('loans').delete().eq('member_id', id);
+        // Block if there is an active (non-historical) protected loan in another center
+        const otherActiveProtectedLoan = otherCenterLoans.find((l) => {
+            const st = normalizeStatus(l.status);
+            return isProtectedLoan(l) && !HISTORICAL_LOAN_STATUSES.has(st);
+        });
+        if (otherActiveProtectedLoan) {
+            return res.status(403).json({
+                error: `Cannot delete member after loan approval (status: ${otherActiveProtectedLoan.status}).`
+            });
+        }
+
+        // If the member has historical loans (CLOSED / ARCHIVED) in a previous center,
+        // preserve the member row and historical loans (loans.member_id uses ON DELETE CASCADE).
+        // Delete only the current center's deletable loan(s) and restore member.center_id.
+        const otherHistoricalLoans = otherCenterLoans.filter((l) =>
+            HISTORICAL_LOAN_STATUSES.has(normalizeStatus(l.status))
+        );
+
+        if (otherHistoricalLoans.length > 0) {
+            const restoreCenterId = otherHistoricalLoans.find((l) => l.center_id !== null && l.center_id !== undefined)?.center_id;
+            if (restoreCenterId === undefined || restoreCenterId === null) {
+                return res.status(403).json({
+                    error: `Cannot delete member after loan approval (status: ${otherHistoricalLoans[0].status}).`
+                });
+            }
+
+            // Verify target restore center still exists before deleting current-center loan(s)
+            const { data: restoreCenter, error: restoreCenterError } = await supabase
+                .from('centers')
+                .select('id')
+                .eq('id', restoreCenterId)
+                .maybeSingle();
+
+            if (restoreCenterError) throw restoreCenterError;
+            if (!restoreCenter) {
+                return res.status(409).json({
+                    error: `Cannot restore member to previous center (${restoreCenterId}) because it no longer exists.`
+                });
+            }
+
+            if (currentCenterLoans.length > 0) {
+                const loanIds = currentCenterLoans.map((l) => l.id);
+                const { error: schedDelError } = await supabase
+                    .from('collection_schedules')
+                    .delete()
+                    .in('loan_id', loanIds);
+                if (schedDelError) throw schedDelError;
+
+                const { error: loanDelError } = await supabase
+                    .from('loans')
+                    .delete()
+                    .in('id', loanIds);
+                if (loanDelError) throw loanDelError;
+
+                deleteFromGoogleSheet(loanIds);
+            }
+
+            if (Number(member.center_id) === currentCenterId) {
+                const { error: restoreError } = await supabase
+                    .from('members')
+                    .update({ center_id: restoreCenterId })
+                    .eq('id', memberId);
+                if (restoreError) throw restoreError;
+            }
+
+            console.log(
+                `DELETE: Preserved historical loan(s) for member ${memberId}; deleted ${currentCenterLoans.length} current-center loan(s) and restored center_id to ${restoreCenterId}.`
+            );
+
+            return res.json({
+                success: true,
+                mode: 'removed_from_center',
+                restoredCenterId: Number(restoreCenterId),
+                message: 'Member removed from this center. Previous CLOSED/ARCHIVED loan record was preserved.'
+            });
+        }
+
+        if (allLoans.length > 0) {
+            const loanIds = allLoans.map((l) => l.id);
+            const { error: schedDelError } = await supabase
+                .from('collection_schedules')
+                .delete()
+                .in('loan_id', loanIds);
+            if (schedDelError) throw schedDelError;
+
+            const { error: loanDelError } = await supabase
+                .from('loans')
+                .delete()
+                .eq('member_id', memberId);
+            if (loanDelError) throw loanDelError;
 
             // Also delete these loans immediately from Google Sheet
             deleteFromGoogleSheet(loanIds);
         }
 
-        // 2. Delete the member
-        const { error } = await supabase.from('members').delete().eq('id', id);
+        // 3. Delete the member
+        const { error } = await supabase.from('members').delete().eq('id', memberId);
         if (error) throw error;
 
-        res.json({ success: true, message: 'Member deleted successfully' });
+        res.json({ success: true, mode: 'deleted', message: 'Member deleted successfully' });
     } catch (err) {
         console.error('Error deleting member:', err);
         res.status(500).json({ error: err.message });

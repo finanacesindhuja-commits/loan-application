@@ -176,7 +176,10 @@ export default function Members() {
     setDeletingId(memberId);
     setDeleteError("");
     try {
-      await api.delete(`/api/members/${memberId}`, { _retryOnWake: true });
+      await api.delete(`/api/members/${memberId}`, {
+        params: { centerId },
+        _retryOnWake: true,
+      });
       setMembers((prev) => prev.filter((m) => m.id !== memberId));
       setDeleteTarget(null);
     } catch (err) {
