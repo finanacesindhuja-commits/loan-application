@@ -141,58 +141,144 @@ function StaffLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-indigo-50/40 to-slate-100 flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Subtle Ambient Background */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-32 -right-32 w-[420px] h-[420px] rounded-full bg-indigo-200/35 blur-3xl" />
+        <div className="absolute -bottom-32 -left-32 w-[420px] h-[420px] rounded-full bg-slate-300/35 blur-3xl" />
+      </div>
 
-      {/* Premium Background Accents */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-50/50 rounded-full blur-[120px] -mr-64 -mt-64 pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-emerald-50/40 rounded-full blur-[120px] -ml-64 -mb-64 pointer-events-none" />
+      {/* Main Split Card */}
+      <div className="relative z-10 w-full max-w-[420px] lg:max-w-[920px] bg-white rounded-3xl shadow-[0_24px_70px_-24px_rgba(15,23,42,0.22)] border border-slate-200/80 overflow-hidden flex flex-col lg:flex-row animate-fade-up">
 
-      {/* Login Card Container */}
-      <div className="w-full max-w-md animate-fade-in relative z-10">
+        {/* Left Brand Panel (Desktop) */}
+        <div className="hidden lg:flex lg:w-[44%] bg-indigo-950 text-white p-10 flex-col justify-between relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(99,102,241,0.32),transparent_55%),radial-gradient(circle_at_85%_85%,rgba(16,185,129,0.16),transparent_50%)]" />
+          <div className="pointer-events-none absolute inset-0 opacity-[0.06] bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)] bg-[size:32px_32px]" />
 
-        {/* Logo Section */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-white rounded-3xl shadow-2xl shadow-indigo-100/50 mb-6 group transition-all duration-500 hover:scale-110">
-            <svg className="w-10 h-10 text-indigo-600 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-1.17-1.528A9.018 9.018 0 0111.947 13m4.927 3.245C10.18 19.454 3.583 12.47 6.91 4.601c.823-1.941 2.897-3.1 4.939-3.1s4.116 1.159 4.939 3.1c1.24 2.923 1.017 6.009-.512 8.591M19 18h2m-2-4h2m-2-4h2M5 18h2m-2-4h2m-2-4h2" />
-            </svg>
+          <div className="relative z-10">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center backdrop-blur-sm">
+                <svg className="w-5 h-5 text-indigo-300" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                </svg>
+              </div>
+              <div>
+                <p className="font-display text-lg font-bold tracking-tight leading-none">Sindhuja Finance</p>
+                <p className="text-[11px] font-medium text-indigo-300/90 mt-1">Loan Origination Portal</p>
+              </div>
+            </div>
+
+            <div className="mt-12">
+              <h2 className="font-display text-[30px] font-bold leading-[1.18] tracking-tight text-white">
+                Field lending,
+                <br />
+                built for clarity.
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-indigo-200/80">
+                Dedicated workspace for Relationship Officers to manage centers, member KYC, and loan submissions.
+              </p>
+            </div>
+
+            <ul className="mt-8 space-y-3.5 text-sm text-indigo-100/90">
+              <li className="flex items-center gap-3">
+                <span className="w-5 h-5 rounded-full bg-emerald-400/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <svg className="w-3 h-3 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                  </svg>
+                </span>
+                Digital KYC &amp; document capture
+              </li>
+              <li className="flex items-center gap-3">
+                <span className="w-5 h-5 rounded-full bg-emerald-400/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <svg className="w-3 h-3 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                  </svg>
+                </span>
+                Live application tracking &amp; queries
+              </li>
+              <li className="flex items-center gap-3">
+                <span className="w-5 h-5 rounded-full bg-emerald-400/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <svg className="w-3 h-3 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                  </svg>
+                </span>
+                Role-verified officer access
+              </li>
+            </ul>
           </div>
-          <h1 className="text-4xl font-black text-gray-900 tracking-tight leading-tight">Staff Portal</h1>
-          <p className="text-gray-400 font-bold text-[10px] uppercase tracking-[0.3em] mt-2">Sindhuja Finance</p>
+
+          <div className="relative z-10 pt-8 border-t border-white/10 flex items-center justify-between text-[11px] text-indigo-300/80">
+            <span>&copy; {new Date().getFullYear()} Sindhuja Finance</span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-indigo-200/90">
+              <svg className="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              SSL Secured
+            </span>
+          </div>
         </div>
 
-        {/* Form Card */}
-        <div className="bg-white rounded-[2.5rem] p-8 md:p-10 shadow-2xl shadow-indigo-200/40 border border-gray-50 relative overflow-hidden group">
-          {/* Subtle line across the card */}
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-emerald-500 transition-transform duration-700 origin-left" />
+        {/* Mobile Brand Header */}
+        <div className="lg:hidden bg-indigo-950 text-white px-6 py-6 relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(99,102,241,0.35),transparent_55%)]" />
+          <div className="relative z-10 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5 text-indigo-300" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+              </svg>
+            </div>
+            <div>
+              <p className="font-display text-lg font-bold tracking-tight leading-none">Sindhuja Finance</p>
+              <p className="text-[11px] font-medium text-indigo-300 mt-1">Loan Origination Portal</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Form Panel */}
+        <div className="flex-1 p-6 sm:p-9 lg:p-12 flex flex-col justify-center bg-white">
+          <div className="mb-7">
+            <h1 className="font-display text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
+              Sign in to your account
+            </h1>
+            <p className="text-sm text-slate-500 mt-1.5">
+              Enter your Relationship Officer credentials to continue.
+            </p>
+          </div>
 
           {isLoading && statusMessage && !error && (
-            <div className="mb-8 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl flex items-center gap-3">
-              <div className="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin flex-shrink-0" />
-              <p className="text-indigo-700 font-black text-[10px] uppercase tracking-widest">{statusMessage}</p>
+            <div className="mb-5 px-4 py-3 bg-indigo-50 border border-indigo-100 rounded-xl flex items-center gap-3">
+              <div className="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0" />
+              <p className="text-indigo-700 text-xs font-medium leading-snug">{statusMessage}</p>
             </div>
           )}
 
           {error && (
-            <div className="mb-8 p-4 bg-rose-50 border border-rose-100 rounded-2xl flex items-center gap-3 animate-shake">
-              <div className="w-8 h-8 bg-rose-500 text-white rounded-full flex items-center justify-center flex-shrink-0 animate-pulse">!</div>
-              <p className="text-rose-600 font-black text-[10px] uppercase tracking-widest">{error}</p>
+            <div className="mb-5 px-4 py-3 bg-rose-50 border border-rose-200/80 rounded-xl flex items-start gap-2.5 animate-shake">
+              <svg className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+              <p className="text-rose-700 text-xs font-medium leading-snug">{error}</p>
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div className="space-y-2">
-              <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Staff ID</label>
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div>
+              <label htmlFor="staff-id" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Staff ID
+              </label>
               <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg className="w-5 h-5 text-gray-300 group-focus-within:text-indigo-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                  <svg className="w-[18px] h-[18px] text-slate-400 group-focus-within:text-indigo-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                 </div>
                 <input
+                  id="staff-id"
                   type="text"
-                  placeholder="e.g. SF-101"
-                  className="w-full pl-12 pr-4 py-4 bg-gray-50/70 border border-transparent rounded-2xl focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition-all font-black text-gray-700 placeholder:text-gray-300 placeholder:font-medium shadow-inner"
+                  autoComplete="username"
+                  placeholder="Enter your Staff ID (e.g. SF-101)"
+                  className="w-full pl-11 pr-4 py-3 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 outline-none transition-all"
                   value={staffId}
                   onChange={(e) => setStaffId(e.target.value)}
                   required
@@ -200,18 +286,22 @@ function StaffLogin() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Secure Password</label>
+            <div>
+              <label htmlFor="staff-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Password
+              </label>
               <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg className="w-5 h-5 text-gray-300 group-focus-within:text-indigo-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                  <svg className="w-[18px] h-[18px] text-slate-400 group-focus-within:text-indigo-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
                 </div>
                 <input
+                  id="staff-password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  className="w-full pl-12 pr-12 py-4 bg-gray-50/70 border border-transparent rounded-2xl focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition-all font-black text-gray-700 placeholder:text-gray-300 placeholder:font-bold shadow-inner"
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="w-full pl-11 pr-11 py-3 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 outline-none transition-all"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -219,15 +309,16 @@ function StaffLogin() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-300 hover:text-indigo-600 transition-colors"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-indigo-600 transition-colors cursor-pointer"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     {showPassword ? (
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                     ) : (
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     )}
-                    {!showPassword && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />}
+                    {!showPassword && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />}
                   </svg>
                 </button>
               </div>
@@ -236,37 +327,35 @@ function StaffLogin() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-5 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-[0.3em] flex items-center justify-center gap-3 shadow-xl shadow-indigo-100 hover:bg-indigo-700 hover:-translate-y-1 transition-all active:scale-95 disabled:opacity-50 disabled:translate-y-0 mt-8 group"
+              className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-sm shadow-indigo-600/25 transition-all active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed mt-2 cursor-pointer"
             >
               {isLoading ? (
-                <div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin" />
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Signing in...</span>
+                </>
               ) : (
                 <>
-                  Connect Sync
-                  <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                  <span>Sign In</span>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                   </svg>
                 </>
               )}
             </button>
           </form>
-        </div>
 
-        {/* Support Section */}
-        <div className="mt-10 text-center">
-          <p className="text-gray-400 font-medium text-xs tracking-wide">
-            Access strictly monitored for <span className="text-indigo-700 font-black">Sindhuja Officers</span>
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-4 text-[10px] font-black uppercase tracking-widest text-indigo-300">
-            <span className="flex items-center gap-1.5">
-              <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${serverReady ? 'bg-emerald-500' : 'bg-amber-400'}`} />
-              {serverReady ? 'Live Server' : 'Waking Server...'}
+          {/* Footer Status Bar */}
+          <div className="mt-7 pt-5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <span className={`w-2 h-2 rounded-full ${serverReady ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'}`} />
+              {serverReady ? 'System online' : 'Connecting to server...'}
             </span>
-            <span className="opacity-30">•</span>
-            <span>Secured SSL</span>
+            <span className="text-[11px] font-medium text-slate-400">
+              Authorized officers only
+            </span>
           </div>
         </div>
-
       </div>
     </div>
   );

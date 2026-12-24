@@ -1,15 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import api, { isOffline } from '../api';
+import api, { isOffline, WHATSAPP_ADMIN_URL } from '../api';
+import WhatsAppStatusBadge from './WhatsAppStatusBadge';
+
 function Sidebar({ children }) {
   const [isOpen, setIsOpen] = useState(false);
   const [staffName, setStaffName] = useState('Staff Member');
   const [staffId, setStaffId] = useState('');
   const [queryCount, setQueryCount] = useState(0);
+  const [waStatus, setWaStatus] = useState({ isConnected: false, status: 'DISCONNECTED', loading: true });
+  const isMountedRef = useRef(true);
+  const waFetchInFlightRef = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
 
+  const fetchWaStatus = useCallback(async () => {
+    if (waFetchInFlightRef.current) return;
+    if (isOffline()) {
+      if (isMountedRef.current) {
+        setWaStatus({ isConnected: false, status: 'DISCONNECTED', loading: false });
+      }
+      return;
+    }
+
+    waFetchInFlightRef.current = true;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const res = await fetch(`${WHATSAPP_ADMIN_URL}/api/whatsapp/status`, {
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (isMountedRef.current) {
+        const isConnected = Boolean(data?.isConnected);
+        setWaStatus({
+          isConnected,
+          status: data?.status || (isConnected ? 'CONNECTED' : 'DISCONNECTED'),
+          loading: false,
+        });
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setWaStatus({ isConnected: false, status: 'DISCONNECTED', loading: false });
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      waFetchInFlightRef.current = false;
+    }
+  }, []);
+
   useEffect(() => {
+    isMountedRef.current = true;
     const staffInfo = localStorage.getItem('staffInfo');
     if (staffInfo) {
       try {
@@ -39,6 +83,10 @@ function Sidebar({ children }) {
 
     window.addEventListener('centersUpdated', handleUpdate);
 
+    // Poll WhatsApp connection status just like Collection Control
+    fetchWaStatus();
+    const waInterval = setInterval(fetchWaStatus, 20000);
+
     // Keep backend awake while staff session is active and when resuming app from background
     const pingHealth = () => {
       if (!isOffline()) {
@@ -49,18 +97,27 @@ function Sidebar({ children }) {
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         pingHealth();
+        fetchWaStatus();
       }
+    };
+
+    const handleOnline = () => {
+      fetchWaStatus();
     };
 
     const keepAliveTimer = setInterval(pingHealth, 4 * 60 * 1000);
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
 
     return () => {
+      isMountedRef.current = false;
+      clearInterval(waInterval);
       window.removeEventListener('centersUpdated', handleUpdate);
+      window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(keepAliveTimer);
     };
-  }, []);
+  }, [fetchWaStatus]);
 
   const fetchQueryCount = async (sid) => {
     try {
@@ -93,18 +150,21 @@ function Sidebar({ children }) {
       {/* Mobile Header & Hamburger */}
       <div className="md:hidden fixed top-0 w-[100vw] bg-indigo-900 border-b border-indigo-800 z-50 px-4 py-3 flex justify-between items-center shadow-lg">
         <h2 className="text-xl font-black text-white px-2 tracking-tight">Sindhuja Fin</h2>
-        <button 
-          onClick={() => setIsOpen(!isOpen)} 
-          className="text-indigo-200 hover:text-white focus:outline-none p-2 rounded-lg bg-indigo-800/50 hover:bg-indigo-700 transition"
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            {isOpen ? (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-            )}
-          </svg>
-        </button>
+        <div className="flex items-center gap-2">
+          <WhatsAppStatusBadge waStatus={waStatus} onRefresh={fetchWaStatus} />
+          <button 
+            onClick={() => setIsOpen(!isOpen)} 
+            className="text-indigo-200 hover:text-white focus:outline-none p-2 rounded-lg bg-indigo-800/50 hover:bg-indigo-700 transition"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              {isOpen ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
+              )}
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Sidebar Overlay */}
@@ -122,14 +182,17 @@ function Sidebar({ children }) {
         transition-transform duration-300 ease-in-out shadow-2xl md:shadow-none
         ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
       `}>
-        <div className="p-6 border-b border-indigo-800 hidden md:block">
-          <h2 className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
-            <svg className="w-6 h-6 text-indigo-400" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-            </svg>
-            Sindhuja Fin
-          </h2>
-          <p className="text-indigo-300 text-[10px] font-bold tracking-widest uppercase mt-2 ml-8">Staff Dashboard</p>
+        <div className="px-5 py-6 border-b border-indigo-800 hidden md:block">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-black tracking-tight text-white flex items-center gap-1.5 whitespace-nowrap">
+              <svg className="w-5 h-5 text-indigo-400 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+              </svg>
+              Sindhuja Fin
+            </h2>
+            <WhatsAppStatusBadge waStatus={waStatus} onRefresh={fetchWaStatus} />
+          </div>
+          <p className="text-indigo-300 text-[10px] font-bold tracking-widest uppercase mt-2 ml-6.5">Staff Dashboard</p>
         </div>
         
         {/* Mobile-only spacer */}
